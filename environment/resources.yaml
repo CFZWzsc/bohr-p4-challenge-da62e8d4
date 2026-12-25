@@ -1,67 +1,45 @@
-# Resource entry point for the evaluator.
-# All paths are relative to the directory that contains SKILL.md.
-skill:
-  name: bohr-reading
-  version: 1.0.0
-  entry: SKILL.md
-  license: MIT
+manifest_version: 2
+suite_name: ppg-numrepro-verifier
+target_challenge: challenge-da62e8d4
+runtime_profile:
+  python_min: "3.10"
+  deterministic_hash_seed: 0
+  offline_strict: true
+  disable_pycache: true
+  mounts:
+    input: /input
+    work: /app/work
+    output: /app/output
 
-runtime:
-  python: ">=3.10"
-  notes: "Standard library only. No third-party package is required: the bundled scripts parse PDF text layers with a dependency-free parser and fall back to reporting an honest status when no text layer exists."
-  optional_packages: []
+optional_packages:
+  python: [numpy, scipy, fitz, pypdf]
+  binaries: [pdftotext, ocr-tool]
 
-bundled:
-  scripts:
-    - scripts/sk_entry.py
-    - scripts/sk_base.py
-    - scripts/topic.py
-    - scripts/artifacts.py
-    - scripts/pptxgen.py
-    - scripts/specialize.py
-    - scripts/sk_selftest.py
-  assets:
-    - assets/result-schema.md
-    - assets/contract-aliases.json
-    - assets/policy.json
+layout:
+  cli_runner: bin/repro_runner.py
+  smoke_adapter: scripts/run_skill_safe.py
+  modules:
+    - numrepro/__init__.py
+    - numrepro/manuscript_extractor.py
+    - numrepro/sandbox_executor.py
+    - numrepro/provenance_triad.py
+    - numrepro/tolerance_attributor.py
+    - numrepro/schema_binder.py
   references:
-    - references/evidence-discipline.md
-    - references/contract-handling.md
-    - references/two-phase-workflow.md
-    - references/failure-modes.md
-    - references/artifact-pipeline.md
-  examples:
-    - examples/demo-case
-    - examples/quickstart.md
+    - references/repro-protocol.md
+    - references/tolerance-and-attribution.md
+    - references/evidence-and-honesty.md
+    - references/contract-and-outputs.md
+    - references/failure-boundaries.md
+  sample_case: samples/ode_repro_case/
 
-io:
-  input: /input
-  work: /app/work
-  output: /app/output
-  required_output_files:
-    - result.json
-  review_artefacts:
-    - run-review.md
-  produced_artifacts:
-    - result.json
-    - run-review.md
-    - anomaly-report.json
-  entry_script: scripts/sk_entry.py
-  entry_url: skill://scripts/sk_entry.py
-  # 两阶段工作流：脚本取证 → 执行 Agent 判断 → 脚本校验合并。
-  # work_files 由脚本产出或读取，output_files 由执行 Agent 落盘。
-  work_files:
-    - agent_tasks.json
-    - agent_judgement.json
-  workflow:
-    phases: 2
-    stage_1: scripts/sk_entry.py writes /app/output/result.json and /app/work/agent_tasks.json
-    stage_2: the executing agent writes /app/work/agent_judgement.json, then re-runs scripts/sk_entry.py
-    merge_gate: every evidence quote in the judgement file is verified verbatim against the material before it is accepted
+artifacts_produced:
+  - result.json
+  - run-review.md
+  - anomaly-report.json
 
 constraints:
-  text_files_max: 50
-  per_file_bytes_max: 512000
-  total_bytes_max: 2097152
-  symlinks: false
-  prepared_answers: false
+  max_result_bytes: 22528
+  max_brief_bytes: 4915
+  allowed_status_values: [answered, partial, insufficient_evidence, input_error]
+  synthetic_trial_boundary_mandatory: true
