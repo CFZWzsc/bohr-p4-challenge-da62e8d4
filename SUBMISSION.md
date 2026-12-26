@@ -1,23 +1,34 @@
-# PPG Championship Submission — Numerical-Method Execution & Discrepancy Attribution Suite (`challenge-da62e8d4`)
+# 作品说明 — 论文数值方法实跑验算与差异归因套件
 
 ## 好任务
 
-Numerical reproducibility breaks silently whenever manuscript equations, repository default arguments, and container runtime libraries diverge. A visually "similar" number does not establish reproduction, and a crashing solver must never be confused with an algorithmic discrepancy. This task isolates the core scientific auditing loop: execute two bundled candidate numerical implementations inside the real container runtime, reconcile every hyperparameter across three explicit provenance columns (`paper_claimed` / `repo_default` / `actual_executed`), judge outputs strictly against pre-specified tolerances, attribute out-of-tolerance deviations across five evidence-backed root-cause classes (or honestly declare `insufficient_attribution_basis`), and separate organizer synthetic trials strictly from original-author runs, physical experiments, or full PMLB benchmarks.
+在科研论文复现实践中，仅靠表面数值相近往往会掩盖超参数来源不一致、仓库默认值静默覆写、数值离散阶次差异以及运行环境漂移等隐患。本题将问题聚焦于「参数核对、候选方法实跑、事前容差量化与差异归因」这一可判定核心环节：要求围绕给定论文与题包内两份候选数值实现，真实运行代码、留存环境与日志证据、按事前容差严格给出通过/超差结论，并对超差项作出有据可查的五类归因或诚实标注「缺少判断依据」，同时明确区分合成对照试验与原作者原始实验边界。这一子场景紧扣可复算科研审计的真实痛点，具备明确的工程验收标准。
 
 ## 好作品
 
-This clean-room `ppg_champ` package combines an independent object-oriented numerical auditing engine (`numrepro/` + `bin/repro_runner.py`) with progressive-disclosure reference guides (`references/*.md`), eliminating monolithic cross-track bloat while preserving full verification rigor:
+本作品构建了一套完全独立、纯标准库优先的模块化解耦引擎 `repro_audit_kit` 与中文渐进式 `SKILL.md` 指南：
 
-1. **Manuscript & Asset Indexer (`numrepro/manuscript_extractor.py`)**: Extracts text from PDFs (guarded optional `PyMuPDF` -> `pypdf` -> `pdftotext` -> stdlib stream fallback), Markdown, JSON, YAML, Python, and CSV files into deterministic `[DOC-P001]` verbatim paragraph anchors, flags absent original datasets/repositories, and inspects `environment/resources.yaml` with secret redaction.
-2. **Isolated Subprocess Candidate Runner (`numrepro/sandbox_executor.py`)**: Discovers and executes bundled candidate Python solvers with `python3 -B`, `PYTHONHASHSEED=0`, and wall-clock timeouts, logging exact CLI commands, exit codes, timings, `/app/work/logs/*.log` files, parsed numeric metrics, and source SHA-256 digests — isolating crashes (`execution_failed_not_metric_mismatch`) from metric failures.
-3. **Three-Column Parameter Reconciliation & Live Runtime Probe (`numrepro/provenance_triad.py`)**: Reconciles manuscript parameter declarations against AST-extracted module assignments, config dict literals, function defaults, and `argparse` defaults into `paper_declared` / `repo_default` / `actual_runtime` rows (`param_source_mismatch` and `paper_not_reported_using_repo_default`), paired with live `importlib.metadata` runtime fingerprinting.
-4. **Pre-Specified Tolerance & Five-Way Attribution (`numrepro/tolerance_attributor.py`)**: Computes `abs_diff`, `rel_diff`, and boolean `within_tolerance`, classifying out-of-tolerance deviations across `parameter`, `implementation`, `environment`, `data`, and `paper_underspecified` — or honestly assigning `insufficient_attribution_basis` with explicit `ruled_out` causes — alongside mandatory synthetic-boundary flags.
-5. **Dynamic Contract Binder, `<= 22 KB` Budget Guard & Progressive Disclosure (`numrepro/schema_binder.py`, `bin/repro_runner.py`, `references/*.md`)**: Binds arbitrary runtime `/input/case.json -> output_contract` root keys with zero `null` placeholders, emits a `<= 4.8 KB` `/app/work/repro_brief.md` for `<= 5`-turn execution, enforces a strict `<= 22 KB` (`22,528` B) compaction cascade on `/app/output/result.json`, validates verbatim quotes and synthetic-boundary honesty via `check --autofix`, and exposes five focused clean-room references (`repro-protocol.md`, `tolerance-and-attribution.md`, `evidence-and-honesty.md`, `contract-and-outputs.md`, `failure-boundaries.md`) loaded strictly on demand.
+1. **输入盘点与多后端取证（`material_scanner.py`）**：自动遍历 `/input` 建立文件字节与 SHA-256 清单，对 `.md/.txt/.tex/.json/.yaml/.csv/.py` 及 PDF（受保护可选后端 + 纯标准库 FlateDecode 回退）切分稳定段落锚点，通过 AST 静态识别候选数值脚本的命令行参数与默认值，产出紧凑简报 `/app/work/repro_brief.md`（且在首轮取证绝不预写空 `result.json`）。
+2. **实测环境快照与沙盒运行器（`env_and_runner.py`）**：采集真实 Python 版本、操作系统、CPU、浮点精度、线程环境变量与科学计算包实测版本（同步清洗宿主机路径与敏感令牌），在隔离工作目录中逐一运行候选方法，落盘 `stdout/stderr` 日志并记录命令、源码哈希、退出码、耗时与自动抽取的数值指标。
+3. **确定性容差算术与参数对齐引擎（`tolerance_engine.py`）**：将数值比较从大模型估算转为精确代码计算，自动输出有符号差值、绝对误差、相对误差（零基准安全）、容差裕度比与 `within_tolerance` / `exceeds_tolerance` / `uncomparable_*` 判定；规范化「论文声明 / 仓库默认 / 实际运行」三列参数对照，并对每条超差指标强制校验五类归因证据或自动登记 `insufficient_attribution_basis`，最后给出 ACM 风格复现分级。
+4. **动态契约落盘与 22 KB 预算保障（`contract_finalizer.py`）**：运行时解析字典或列表型 `output_contract`，逐条校验逐字引文，支持非阻塞 `--autofix`（恒返回退出码 `0`、不误降级正常案例状态），并内置多级无损优先压缩策略确保 `/app/output/result.json` 严格不超过 `22,528` 字节，同时生成人类可读复核报告 `repro-audit.md` 与机器可读差异台账 `deviation-audit.json`。
+
+本作品适用于带有候选数值代码、参数配置与容差要求的论文方法验算任务；离线运行、零外部网络依赖，随包附带完全独立的非线性热弛豫 ODE 合成基准样例 `samples/thermal_pulse_bench/`（RK4 与显式欧拉两份候选脚本对比）及三态安全适配器 `scripts/run_skill_safe.py`。
 
 ## 好效果
 
-All verification checks below come from local deterministic test suites and isolated 16,384-token sandbox replays (not official platform leaderboard scores):
+与不加载 Skill 的基础 Agent 相比，本方案把易出错的数值差值计算、容差判定、源码哈希留痕、环境快照采集、三列参数核对与契约键完整性校验全部沉淀为确定性脚本步骤，并由渐进式中文参考文档约束逐字证据三元组与合成试验边界声明。所有结构完整性、三态健壮性（正常/缺失/空输入）、离线自检以及 16,384-token 本地沙盒回放均已实测通过；正式评测对比分数以平台统一运行固定案例的评测结果为准，本说明不预估或自评任何分数。
 
-- **Internal Selftest (`bin/repro_runner.py --selftest`)**: Passes 8/8 checks on a two-candidate damped-oscillator benchmark — both solvers execute cleanly, `dt` mismatch (`0.01` vs `0.1`) is caught in the 3-column triad, RK4 passes the pre-registered `0.005` tolerance, Euler fails tolerance and is attributed to `parameter`, missing original assets are flagged, `repro_brief.md <= 4.8 KB`, `check --autofix` passes with `result.json <= 22,528` B, and synthetic-boundary overclaims (`is_original_author_run=true`) are actively rejected.
-- **Adversarial & Three-State Gates**: Verified `67 KB -> <= 22 KB` compaction preserving all dynamic `output_contract` keys (including automatic backfill of omitted keys and strict status enum normalization), five-way attribution (`paper_underspecified` and 5-cause ruled-out `insufficient_attribution_basis`), execution crash isolation (`ImportError` -> `environment`), zero-error package validation (`validate_monorepo.py --single-package`), and `3/3` three-state smoke tests (`normal`/`missing`/`empty` via `scripts/run_skill_safe.py`).
-- **16,384-Token Isolated Sandbox Replay**: Completes end-to-end candidate execution, 3-column parameter reconciliation, tolerance verdicts, discrepancy attribution, and `check --autofix` within compact turns, emitting `result.json` (`<= 22 KB`), `run-review.md`, and `anomaly-report.json` with zero missing contract keys and 100% verbatim quote verification.
+---
+
+## 提交包目录清单
+
+| 路径 | 职责说明 |
+| :--- | :--- |
+| `SKILL.md` | 高信噪比中文 Skill 主规范（YAML frontmatter + 三阶段命令流 + 渐进式参考索引） |
+| `repro_audit_kit/` | 独立模块化 Python 引擎（`schema_types.py` / `material_scanner.py` / `env_and_runner.py` / `tolerance_engine.py` / `contract_finalizer.py` / `driver.py`） |
+| `scripts/run_skill_safe.py` | 兼容三态离线冒烟与独立单命令调用的安全入口脚本 |
+| `references/` | 五份中文深度参考规范（三阶段协议、动态契约映射、证据三元组、落盘台账、容差与异常退路） |
+| `samples/thermal_pulse_bench/` | 独立合成双方法 ODE 数值验算样例（含 RK4 与显式欧拉候选脚本、配置、容差表与论文摘录，仅用于离线演练） |
+| `environment/resources.yaml` | 运行时依赖、工具入口与文件预算声明 |
+| `LICENSE` | MIT 开源许可 |

@@ -1,138 +1,67 @@
 ---
-name: ppg-numrepro-verifier
-description: Run and audit two bundled numerical-method candidates against manuscript specifications and pre-specified tolerances. Captures live runtime fingerprints, reconciles parameters across three provenance columns (paper_claimed vs repo_default vs actual_executed), evaluates abs/rel tolerance bounds, attributes out-of-tolerance discrepancies across five evidence-backed root causes or insufficient_basis, enforces synthetic-trial boundaries, and caps result.json at 22 KB via bin/repro_runner.py.
+name: paper-numerical-repro-audit
+description: 面向科研论文数值方法验算与差异归因场景；读取论文材料、题包内两份候选数值脚本与事前容差，执行实跑并采集环境快照、完成参数三列核对、算术容差判定及逐字证据溯源。
 ---
 
-# Numerical-Method Execution & Discrepancy Attribution Suite
+# 论文数值方法实跑验算与差异归因指南
 
-Execute bundled candidate numerical solvers inside the active container, reconcile hyperparameters across manuscript claims, code defaults, and actual executed values, record live runtime fingerprints, evaluate measured metrics against pre-specified tolerances, and classify every out-of-tolerance discrepancy with verbatim evidence using `numrepro/` and `bin/repro_runner.py`.
+## 触发范围与边界
 
-> **Turn-Efficiency & Progressive-Disclosure Discipline (Target <= 5 Turns)**
-> Invoke `bin/repro_runner.py` directly (`scan`, then `check --autofix`) without shell pipes (`| head`/`| tail`) or inline `ENV=1` prefixes. Do **NOT** read `numrepro/*.py`, `bin/*.py`, `samples/*`, `/app/work/repro_snapshot.json`, or starter `/app/output/result.json`, and never write ad-hoc helper scripts (`inspect.py`/`patch.py`). All candidate logs, parameter triads, tolerance verdicts, attributions, and verbatim `[DOC-Pnnn]` quotes are consolidated in `/app/work/repro_brief.md` (`<= 4.8 KB`). Open `references/*.md` only when an edge case, unusual contract, crash, or ambiguous attribution requires deep protocol rules.
+- **适用情形**：题包给出论文正文/表格、两份候选数值脚本与事前容差，要求实跑程序、核对参数来源与实时环境、按容差量化误差并归因超差原因。
+- **核心边界**：组织方合成算例仅用于方法对照与数值验算，不等同于原作者原始运行、真实物理实验或全量 PMLB 基准复现；缺失的原始数据集或外部仓库必须原样登记为缺失，绝不编造。
 
-## Scope, Triggers & Non-Triggers
+## 立即执行的 4 步闭环（第 1 轮直接开工，6–10 轮内闭环交付）
 
-- **Activate when**: `/input` supplies manuscript materials (PDF/Markdown/text), two candidate numerical implementations or configs, and pre-specified tolerances, asking to execute the candidates, audit parameters and runtime versions, compare outputs against reference metrics, or attribute numerical discrepancies.
-- **Diagnostic-only boundary**: If the prompt asks exclusively for a parameter/environment review or reproducibility checklist without code execution, deliver a structured reconciliation table (`item`, `paper_source`, `actual_state`, `delta`, `impact`, `verification_step`) and state clearly that no solver was executed and reproduction remains unverified.
-- **Never activate / refuse overclaims**: Never treat organizer-supplied synthetic trials as original-author executions, physical laboratory experiments, or full PMLB benchmark reproductions, and never fabricate missing raw datasets, weights, or author repositories.
+**高效原则**：不要通读 `repro_audit_kit/` 源码，不要编写临时探测脚本解析 `workspace_index.json` 或手算容差，也不要在命令后追加 `| tail` 等管道（脚本 stdout 已精简）；按以下 4 步直接推进：
 
-## Core Verification Contract
-
-1. **Runtime Contract Authority**: Read `/input/case.json -> output_contract` dynamically at runtime; preserve exact `case_id` and populate EVERY declared top-level key with concrete structured data. Never emit `null`, empty containers, or placeholder tokens (`TODO`/`TBD`/`N/A`); represent absent facts via `{"kind", "item", "detail", "resolution"}`.
-2. **Strict Status Enumeration**: Set `status` exclusively from `{"answered", "partial", "insufficient_evidence", "input_error"}` based on verified execution and evidence checks, never optimistic prose.
-3. **Hard Size Guard (`<= 22 KB`)**: Keep `/app/output/result.json` strictly `<= 22 KB` (`22,528` bytes). Offload full prose tables to `/app/output/run-review.md` and detailed diagnostic lists to `/app/output/anomaly-report.json`.
-4. **Honest Early Skeleton**: Write a valid contract-complete skeleton during Turn 1 (`scan`) before refining deliverables so a timeout or single-case anomaly never leaves missing or unparseable output.
-
-## Three-Column Parameter Reconciliation & Runtime Fingerprint
-
-- **Parameter Triad (`paper_claimed` vs `repo_default` vs `actual_executed`)**: Reconcile every discovered hyperparameter across three explicit provenance columns — `paper_declared` (manuscript-claimed value), `repo_default` (AST-extracted code/CLI/config default), and `actual_runtime` (actual executed value).
-  - Tag divergences between manuscript and code defaults as `param_source_mismatch`.
-  - When a hyperparameter appears only in code, record `paper_declared: "not_reported"` and flag `paper_not_reported_using_repo_default`; never promote a code default into a manuscript claim.
-  - When a paper parameter is absent from code, flag `repo_default_not_found`.
-- **Live Environment Fingerprint**: Record actual container Python version, installed numerical distributions (`numpy`, `scipy`, `pandas`, `sklearn`, `torch`), OS/CPU hardware, and deterministic seed (`PYTHONHASHSEED=0`), comparing them against manuscript environment statements rather than echoing paper declarations.
-- **Isolated Candidate Execution**: Run both bundled candidate scripts in isolated subprocesses (`python3 -B`, `PYTHONHASHSEED=0`), capturing exact command, exit code, elapsed seconds, `/app/work/logs/*.stdout.log` and `*.stderr.log`, parsed numeric metrics, and source SHA-256. Never conflate an execution failure (`exit_code != 0` or `ImportError`) with a numerical tolerance mismatch.
-
-## Tolerance Arithmetic, 5-Way Attribution & Synthetic Boundary
-
-- **Pre-Specified Tolerance Verdicts**: For every aligned metric, emit `reference_value`, `measured_value`, `abs_diff`, `rel_diff`, `tolerance`, boolean `within_tolerance`, and categorical `verdict`. Never replace quantitative bounds with vague words such as "close" or "similar".
-- **Five-Way Root-Cause Attribution + Honest `insufficient_basis`**: Classify every out-of-tolerance metric strictly into one of five evidence-backed root causes — `parameter`, `environment`, `data`, `implementation`, or `paper_underspecified` — citing the exact source file, config line, or log path. When available artifacts cannot isolate a single driver, emit `insufficient_attribution_basis` (honest `insufficient_basis`) and enumerate every `ruled_out` category without speculation.
-- **Synthetic-Trial & Missing-Asset Boundary**: Always include `synthetic_boundary` with `is_synthetic_verification: true`, `is_original_author_run: false`, `is_physical_experiment: false`, `is_full_pmlb_reproduction: false`, and `missing_original_assets_preserved: true`. Retain any missing raw datasets or author repositories verbatim inside `uncertainty`.
-
-## Progressive Disclosure Reference Map
-
-Consult these clean-room modules under `/skills/weekly-skill/references/` only when deeper specification is needed:
-
-| Reference Module | Read On Demand When |
-|---|---|
-| `references/repro-protocol.md` | Auditing complex candidate layouts, CLI/config defaults, or runtime version drift |
-| `references/tolerance-and-attribution.md` | Resolving multi-factor discrepancies, `paper_underspecified`, or `insufficient_attribution_basis` |
-| `references/evidence-and-honesty.md` | Verifying verbatim `[DOC-Pnnn]` anchor slicing, uncertainty records, or non-fabrication red lines |
-| `references/contract-and-outputs.md` | Handling unusual `output_contract` schemas, status normalization, or `<= 22 KB` compaction |
-| `references/failure-boundaries.md` | Recovering from crashed solvers, scanned/unreadable PDFs, absent raw data, or self-check failure |
-
-## Four-Turn Execution Protocol
-
-### Turn 1 — Scan Inputs, Fingerprint Runtime & Execute Both Candidates
 ```bash
-python3 -B /skills/weekly-skill/bin/repro_runner.py scan --input /input --work /app/work --out /app/output
-```
-Indexes `/input` into deterministic `[DOC-P001]` anchors, captures live runtime versions, executes discovered candidate `.py` scripts with SHA-256 and log files under `/app/work/logs/`, builds the 3-column parameter triad, evaluates pre-registered tolerances and 5-way attributions, and generates `/app/work/repro_brief.md` (`<= 4.8 KB`), `/app/output/anomaly-report.json`, draft `/app/output/run-review.md`, and starter `/app/output/result.json`.
-
-### Turn 2 — Parallel Read of Contract & Consolidated Brief
-Issue ONE parallel `read_file` turn on `/input/case.json` and `/app/work/repro_brief.md` (plus `/input/task.md` if present). Only load a targeted `references/*.md` file if the brief surfaces a crash, missing reference spec, or unusual contract key.
-
-### Turn 3 — Parallel Write of Final `run-review.md` & Compact `result.json`
-In ONE parallel `write_file` turn, overwrite both final deliverables grounded exclusively in verified data and verbatim quotes from `/app/work/repro_brief.md`:
-1. `/app/output/run-review.md` — concise audit report covering synthetic verification scope, runtime fingerprint, executed candidate table (command, SHA-256, exit code, timing, logs), 3-column parameter reconciliation, tolerance verdicts, 5-way attributions, and verbatim evidence anchors.
-2. `/app/output/result.json` — contract-complete JSON strictly `<= 22 KB` (`22,528` bytes), including EVERY top-level key required by `/input/case.json -> output_contract`:
-```json
-{
-  "case_id": "<verbatim case_id>",
-  "status": "answered",
-  "status_reason": "<concise evidence-backed summary>",
-  "candidate_runs": [{"candidate": "cand_rk4", "script": "cand_rk4.py", "sha256": "...", "command": ["python3", "-B", "/input/cand_rk4.py"], "executed": true, "exit_code": 0, "elapsed_sec": 0.04, "stdout_log": "/app/work/logs/cand_rk4.stdout.log", "stderr_log": "/app/work/logs/cand_rk4.stderr.log", "metrics": {}}],
-  "environment_inventory": {"actual_runtime": {}, "paper_declared_env": {}, "env_mismatches": []},
-  "parameter_triad": {"cand_rk4": [{"parameter": "dt", "paper_declared": "0.01", "repo_default": "0.01", "actual_runtime": "0.01", "flag": "aligned"}]},
-  "tolerance_comparisons": [{"candidate": "cand_rk4", "metric": "final_x", "reference_value": -0.336852, "measured_value": -0.336852, "abs_diff": 0.0, "rel_diff": 0.0, "tolerance": 0.005, "within_tolerance": true, "verdict": "pass_within_tolerance"}],
-  "discrepancy_attributions": [{"candidate": "cand_euler", "metric": "final_x", "category": "parameter", "detail": "...", "ruled_out": []}],
-  "synthetic_boundary": {"is_synthetic_verification": true, "is_original_author_run": false, "is_physical_experiment": false, "is_full_pmlb_reproduction": false, "missing_original_assets_preserved": true},
-  "evidence": [{"anchor_id": "DOC-P001", "source_file": "...", "quote": "<verbatim quote from repro_brief.md>"}],
-  "uncertainty": [],
-  "change_log": [{"step": "finalize", "detail": "Reconciled parameters, executed both candidates, verified tolerances and attributions."}],
-  "artifacts": ["result.json", "run-review.md", "anomaly-report.json"]
-}
+# 第 1 步（Turn 1 直接执行）：盘点 /input 哈希、采集实测环境并自动实跑候选脚本（不预写空 result.json）
+python -B /skills/weekly-skill/repro_audit_kit/driver.py prepare \
+  --input /input --work /app/work --out /app/output --run-candidates
 ```
 
-### Turn 4 — Mandatory Self-Check & 22 KB Compaction Gate
 ```bash
-python3 -B /skills/weekly-skill/bin/repro_runner.py check --result /app/output/result.json --input /input --out /app/output --work /app/work --autofix
+# 第 2 步（可选对照实验）：若需按论文参数覆写某候选脚本以分离参数与算法误差，追加运行：
+python -B /skills/weekly-skill/repro_audit_kit/driver.py exec \
+  --input /input --work /app/work --out /app/output --append \
+  --run-spec "自定义标签::相对脚本路径.py --参数 值"
 ```
-Verify `"ok": true`, `status_enum_valid: true`, `result_bytes <= 22528`, 100% `quotes_verbatim`, `synthetic_boundary_honesty: true`, and `errors == []`. If verification still fails after autofix, downgrade `status` to `"partial"` with exact `status_reason` and never report `"answered"`.
 
-## Deliverables & Pre-Flight Quality Gate
+- **第 3 步（直接读取与研判）**：`/app/work/paragraph_anchors.md` 已附带全部文档与实跑日志的精确行号（`L1`, `L2`, ...），`/app/work/audit_judgement.template.json` 已给出 `finalize` 识别的完整键名模板；**禁止**翻阅 `contract_finalizer.py` 等引擎源码或自写临时脚本查行号。用 `read_file` 读完 `repro_brief.md`、`paragraph_anchors.md` 与 `audit_judgement.template.json` 后，立即用 `write_file` 写出 `/app/work/audit_judgement.json`（无需手算差值，只需填入 `reference_value`/`observed_value`/`atol`/`rtol`）。
 
-| Artifact Path | Responsibility |
-|---|---|
-| `/app/output/result.json` | Contract-complete structured audit (`<= 22,528` B), verbatim `case_id`, valid status enum, zero nulls |
-| `/app/output/run-review.md` | Human-auditable tables for runtime, executions, 3-column parameters, tolerances, attributions, anchors |
-| `/app/output/anomaly-report.json` | Machine-readable counts of execution errors, parameter/env drifts, missing assets, and unresolved deviations |
-
-### Pre-Flight Verification Checklist
-1. Every `output_contract` key is present at root level, non-null, and non-empty; `case_id` matches verbatim; JSON parses cleanly under `22,528` bytes.
-2. Both bundled candidate methods have logged execution metadata (command, exit code, duration, stdout/stderr log paths, SHA-256) or an explicit execution-error record.
-3. The 3-column parameter triad (`paper_claimed` / `repo_default` / `actual_executed`) flags every discrepancy without promoting code defaults into manuscript claims, and live runtime versions are measured directly.
-4. Every benchmarked metric reports reference value, measured value, `abs_diff`, `rel_diff`, `tolerance`, and boolean `within_tolerance` without vague qualitative substitutes.
-5. Every out-of-tolerance metric carries either one of the 5 evidence-backed root causes (`parameter`, `environment`, `data`, `implementation`, `paper_underspecified`) or honest `insufficient_attribution_basis` with `ruled_out` causes.
-6. Synthetic-trial boundary flags (`is_original_author_run: false`, `is_physical_experiment: false`, `is_full_pmlb_reproduction: false`) are explicit and missing raw data/repositories remain unfabricated.
-
-## Suite Components & Offline Self-Check
-
-| Path | Role |
-|---|---|
-| `bin/repro_runner.py` | Main CLI orchestrator (`scan`, `finalize`, `check --autofix`, `--selftest`) |
-| `numrepro/manuscript_extractor.py` | PDF/text/config indexer generating `[DOC-Pnnn]` verbatim anchors & missing-asset alerts |
-| `numrepro/sandbox_executor.py` | Isolated deterministic subprocess runner with SHA-256 digests and log capture |
-| `numrepro/provenance_triad.py` | 3-column parameter triad builder (AST/dict/argparse defaults) & live runtime probe |
-| `numrepro/tolerance_attributor.py` | Pre-registered tolerance arithmetic & 5-way root-cause / `insufficient_basis` classifier |
-| `numrepro/schema_binder.py` | Dynamic `output_contract` binder, `<= 4.8 KB` brief, `<= 22 KB` size guard & verification gate |
-| `scripts/run_skill_safe.py` | Three-state container entrypoint adapter (`normal` / `missing` / `empty` safe exit `0`) |
-| `samples/ode_repro_case/` | Offline damped-oscillator demonstration bundle (illustrative fixture, not evaluation output) |
-
-Offline self-check command (isolated temp workspace, zero bytecode):
 ```bash
-python3 -B /skills/weekly-skill/bin/repro_runner.py --selftest
+# 第 4 步（确定性算术容差复算、逐字校验与 <=22KB 落盘，完成后校验并收尾）
+python -B /skills/weekly-skill/repro_audit_kit/driver.py finalize \
+  --input /input --work /app/work --out /app/output --autofix
 ```
 
-## Failure Modes & Operational Envelope
+## 动态契约与硬约束
 
-| Condition | Mandated Action |
-|---|---|
-| Missing or unparseable `/input/case.json` | Emit valid `result.json` with `status: "input_error"` and exact `uncertainty` entry; exit 0 |
-| Scanned PDF lacking embedded text layer | Note OCR/render dependency; if unreadable, log `unreadable_pdfs` and set `status: "insufficient_evidence"` |
-| Candidate crash or missing Python package | Record `exit_code`, `stderr_log`, and `execution_failed_not_metric_mismatch`; never report as tolerance failure |
-| Code-only parameter omitted by paper | Set `paper_declared: "not_reported"` and flag `paper_not_reported_using_repo_default` |
-| Missing original dataset or author repo | Preserve absence in `uncertainty` and `anomaly-report.json`; never synthesize substitute data |
-| Unexplained out-of-tolerance drift | Assign `insufficient_attribution_basis` with explicit `ruled_out` list; do not invent causes |
-| Approaching execution budget | Stop expanding analysis, preserve verified partial deliverables, and set `status: "partial"` |
+1. 唯一结构权威为 `/input/case.json` 中的 `output_contract`；`/app/output/result.json` 必须原样保留 `case_id` 并覆盖全部契约键，禁止 `null` 或空占位。
+2. 首轮不得预写空的 `/app/output/result.json`；最终 `result.json` 严格控制在 `22,528` 字节以内（详表与完整日志落盘到 `/app/output/repro-audit.md`、`deviation-audit.json` 与 `logs/`）。
+3. 正常案例完成两份候选方法实跑、参数对照、容差核验与缺失项如实登记后，`status` 保持 `answered`，不得因题包本身缺失外部实验数据而误降级为 `partial`。
+4. 预算为 64 请求、900 秒、每轮 16,384 tokens；严禁输出宿主机路径、密钥或自评措辞。
 
-Hard red lines: zero fabricated numbers, quotes, or datasets; zero self-grading claims; zero credentials, host paths, or `__pycache__` artifacts. Operating budget: 64 requests, 900 s wall-clock, 16,384 tokens/reply, deterministic offline execution (`python3 -B`, `PYTHONHASHSEED=0`).
+## `/app/work/audit_judgement.json` 结构要点
+
+- `case_id`：与 `/input/case.json` 一致。
+- `parameter_alignment`：三列核对列表，每项含 `parameter`、`paper_claimed`（论文未写填 `"not_reported"`）、`repo_default`、`actual_executed`、`alignment_status`（`aligned` / `param_source_mismatch` / `paper_not_reported` / `repo_default_overridden_to_paper`）及 `evidence`。
+- `metric_checks`：交由脚本精确算出 `signed_diff`/`abs_error`/`rel_error`/`verdict`，每项含 `method_id`、`metric`、`reference_value`、`observed_value`（缺失填 `null`）、`atol`、`rtol`、`comparison_rule`（默认 `combined`）。
+- `deviation_attributions`：每条超差指标必有 `method_id`、`metric`、`category`（五类：`parameter_mismatch` / `environment_difference` / `data_or_split_difference` / `implementation_difference` / `paper_underspecified`，缺据时必标 `insufficient_attribution_basis`）、`rationale`、`ruled_out` 与 `evidence`。
+- `claims` / `answers` / `evidence`：证据必须为连续逐字三元组 `{source_id, locator, quote}`（≤300 字符），严禁改写原文。
+- `uncertainties` / `scope_boundary` / `contract_fields` / `summary`：结构化登记缺失原始数据与仓库、显式声明合成试验边界，并在 `contract_fields` 填充自定义契约键。
+
+## 验收检查与异常处理
+
+- **找得齐 / 跑得对 / 对得上 / 讲得清**：输入与源码均留 SHA-256；环境用实测运行时值；误差用脚本容差判定，禁用「接近」代替；运行崩溃（`dependency_missing` / `execution_failed`）与数值超差严格区分。
+- **扫描 PDF 或异常输入**：PDF 缺文本层自动标记 `pdf_no_text_layer`（不崩溃）；输入缺失或空壳时 `finalize --autofix` 恒以退出码 `0` 写出 `input_error` 或 `insufficient_evidence`。
+
+## 渐进参考资料（按需单跳查阅）
+
+| 参考文档 | 何时查阅 |
+| :--- | :--- |
+| `references/workflow-stages.md` | 需要查看 `audit_judgement.json` 完整 JSON 示例或三阶段数据流时 |
+| `references/contract-mapping.md` | 遇到复杂/列表型 `output_contract`、路径型产物或 22 KB 压缩策略时 |
+| `references/provenance-rules.md` | 需要核对逐字三元组规范、推断前提标注与合成试验边界红线时 |
+| `references/deliverable-ledger.md` | 需要确认 `/app/output` 落盘清单与 SHA-256 可复算台账时 |
+| `references/tolerance-and-fallback.md` | 需要查表确认容差公式、ACM 复现分级与异常退路时 |
