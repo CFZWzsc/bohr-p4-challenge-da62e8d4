@@ -1,0 +1,38 @@
+{
+  "paper_parameters": {
+    "k1": 0.8,
+    "k2": 0.3,
+    "h": 0.02,
+    "T": 4.0
+  },
+  "metrics": {
+    "conc_A": {
+      "reference": 0.040762204,
+      "atol": 0.005,
+      "rtol": 0.0,
+      "rule": "abs",
+      "unit": "mol/L"
+    },
+    "conc_B": {
+      "reference": 0.4166912127,
+      "atol": 0.005,
+      "rtol": 0.0,
+      "rule": "abs",
+      "unit": "mol/L"
+    },
+    "conc_C": {
+      "reference": 0.5425465833,
+      "atol": 0.005,
+      "rtol": 0.0,
+      "rule": "abs",
+      "unit": "mol/L"
+    },
+    "mass_balance_err": {
+      "reference": 0.0,
+      "atol": 1e-06,
+      "rtol": 0.0,
+      "rule": "abs",
+      "unit": "mol/L"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+python>=3.10
+# Standard-library core for repro-triad-auditor; optional PDF/Office parsers are imported inside guarded try/except blocks.

@@ -1,47 +1,56 @@
-package:
-  name: paper-numerical-repro-audit
-  version: 2.1.0
-  entrypoint: SKILL.md
+skill:
+  name: repro-triad-auditor
+  version: 4.5.0
+  entry: SKILL.md
   license: MIT
 
 runtime:
-  python_min: "3.10"
-  stdlib_only_core: true
-  optional_parsers:
-    - pymupdf (guarded via try/except ImportError)
-    - pypdf (guarded via try/except ImportError)
-    - pyyaml (guarded via try/except ImportError)
-    - python-docx (guarded via try/except ImportError)
-    - openpyxl (guarded via try/except ImportError)
+  python: ">=3.10"
+  stdlib_core: true
+  deterministic_hash_seed: 0
+  offline_only: true
+  optional_packages:
+    - pymupdf
+    - pypdf
+    - pdfplumber
+    - openpyxl
+    - python-docx
+    - numpy
+    - scipy
 
-modules:
-  driver: repro_audit_kit/driver.py
-  smoke_adapter: scripts/run_skill_safe.py
-  library:
-    - repro_audit_kit/__init__.py
-    - repro_audit_kit/schema_types.py
-    - repro_audit_kit/material_scanner.py
-    - repro_audit_kit/env_and_runner.py
-    - repro_audit_kit/tolerance_engine.py
-    - repro_audit_kit/contract_finalizer.py
+bundled:
+  entrypoint: scripts/run_skill.py
+  modules:
+    - scripts/verifylab/__init__.py
+    - scripts/verifylab/records.py
+    - scripts/verifylab/intake.py
+    - scripts/verifylab/probe_exec.py
+    - scripts/verifylab/reconcile.py
+    - scripts/verifylab/chunk_stage.py
+    - scripts/verifylab/deliver.py
+  references:
+    - references/audit-workflow.md
+    - references/triad-tolerance-guide.md
+    - references/contract-safety-guide.md
+  examples:
+    - examples/demo-case/case.json
+    - examples/demo-case/protocol_paper.md
+    - examples/demo-case/tol_spec.json
+    - examples/demo-case/kinetics_midpoint.py
+    - examples/demo-case/kinetics_explicit.py
 
-references:
-  - references/workflow-stages.md
-  - references/contract-mapping.md
-  - references/provenance-rules.md
-  - references/deliverable-ledger.md
-  - references/tolerance-and-fallback.md
-
-sample_fixture:
-  directory: samples/thermal_pulse_bench
-  synthetic_only: true
-
-sandbox_io:
-  input_dir: /input
-  work_dir: /app/work
-  output_dir: /app/output
-  primary_deliverables:
+io:
+  input: /input
+  work: /app/work
+  output: /app/output
+  deliverables:
     - result.json
-    - repro-audit.md
-    - deviation-audit.json
-  result_json_max_bytes: 22528
+    - run-review.md
+    - anomaly-report.json
+  work_artifacts:
+    - vl4_probe_manifest.md
+    - vl4_exec_ctx.json
+    - vl4_enrichment.json
+  result_max_bytes: 18500
+  manifest_max_bytes: 6800
+  enrichment_max_bytes: 9500

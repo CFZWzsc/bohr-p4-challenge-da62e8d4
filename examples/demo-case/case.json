@@ -1,0 +1,20 @@
+{
+  "case_id": "demo-bateman-kinetics-01",
+  "topic_title": "Consecutive First-Order Reaction Kinetics Numerical Audit",
+  "domain": "reading",
+  "task_instruction": "Run both bundled kinetic ODE solvers against the protocol manuscript, capture live runtime telemetry, build the 3-column parameter audit table (paper_spec_value, code_default_value, actual_run_value), compare concentrations against pre-specified tolerances, attribute deviations with verbatim evidence, and state synthetic-trial boundaries explicitly.",
+  "output_contract": {
+    "case_id": "Preserve exact case identifier",
+    "status": "answered|partial|insufficient_evidence|input_error",
+    "result": "Primary structured verification summary, per-method verdicts, and boundary metadata",
+    "candidate_runs": "Executed solver metadata with command, returncode, wall_time_sec, sha256, logs, stability diagnostics, and metrics",
+    "environment_inventory": "Measured container Python and package versions compared to manuscript declarations",
+    "parameter_triad": "Three-column parameter audit (paper_spec_value, code_default_value, actual_run_value)",
+    "tolerance_comparisons": "Quantitative tolerance verdicts with reference_value, measured_value, abs_diff, rel_diff, within_tolerance",
+    "discrepancy_attributions": "Evidence-backed root causes or insufficient_attribution_basis",
+    "synthetic_boundary": "Explicit synthetic-trial non-overclaim flags",
+    "claims": "Evidence-anchored claims",
+    "evidence": "Verbatim source anchors with zero ellipsis",
+    "uncertainties": "Unreported, missing external assets, and unresolved items"
+  }
+}
